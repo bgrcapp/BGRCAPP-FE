@@ -1,0 +1,10 @@
+
+### Trash Files
+/build
+.idea
+.gradle
+/.DS_Store
+
+
+### Generated Files
+/local.properties
