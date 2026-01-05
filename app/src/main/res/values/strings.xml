@@ -1,3 +1,8 @@
 <resources>
     <string name="app_name">attendance</string>
+    <string name="title">무료급식 출석 관리 앱 v0.1</string>
+    <string name="online_status">Online</string>
+    <string name="greeting_message">맛있는 식사하세요!</string>
+    <string name="scan_button">대상자 식별(QR) 스캔</string>
+    <string name="scan_instruction">QR코드를 화면 중앙에 비춰주세요.</string>
 </resources>

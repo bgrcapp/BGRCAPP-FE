@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="200dp"
+    android:height="200dp"
+    android:viewportWidth="200"
+    android:viewportHeight="200">
+    
+    <!-- 왼쪽 위 모서리 -->
+    <path
+        android:pathData="M10,40 L10,20 C10,14.47 14.47,10 20,10 L40,10"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="6"
+        android:strokeLineCap="round"/>
+        
+    <!-- 오른쪽 위 모서리 -->
+    <path
+        android:pathData="M160,10 L180,10 C185.53,10 190,14.47 190,20 L190,40"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="6"
+        android:strokeLineCap="round"/>
+        
+    <!-- 왼쪽 아래 모서리 -->
+    <path
+        android:pathData="M10,160 L10,180 C10,185.53 14.47,190 20,190 L40,190"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="6"
+        android:strokeLineCap="round"/>
+        
+    <!-- 오른쪽 아래 모서리 -->
+    <path
+        android:pathData="M190,160 L190,180 C190,185.53 185.53,190 180,190 L160,190"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="6"
+        android:strokeLineCap="round"/>
+
+    <!-- 중앙 가이드 라인 (매우 연하게) -->
+    <path
+        android:pathData="M20,100 L180,100"
+        android:strokeColor="#40FFFFFF"
+        android:strokeWidth="1"/>
+</vector>

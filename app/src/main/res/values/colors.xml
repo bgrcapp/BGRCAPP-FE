@@ -2,4 +2,9 @@
 <resources>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
+    <color name="online_green">#4CAF50</color>
+    <color name="button_start">#7BA7E1</color>
+    <color name="button_end">#7DD3C0</color>
+    <color name="text_dark">#333333</color>
+    <color name="text_gray">#666666</color>
 </resources>
