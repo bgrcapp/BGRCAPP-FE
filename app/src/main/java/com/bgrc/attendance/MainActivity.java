@@ -53,72 +53,71 @@ import retrofit2.Response;
  * QR 스캔 메인 화면
  */
 public class MainActivity extends AppCompatActivity {
-    
+
     private static final String TAG = "MainActivity";
     private static final int CAMERA_PERMISSION_CODE = 100;
-    
+
     private PreviewView previewView;
     private TextView tvStatus;
     private TextView tvServerUrl;
     private android.view.View btnSettings;
     private Button btnMockTest;
-    
+
     private ExecutorService cameraExecutor;
     private TextToSpeech tts;
     private boolean isProcessing = false;
-    
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
-        
+
         previewView = findViewById(R.id.previewView);
         tvStatus = findViewById(R.id.tvStatus);
         tvServerUrl = findViewById(R.id.tvServerUrl);
         btnSettings = findViewById(R.id.btnSettings);
         btnMockTest = findViewById(R.id.btnMockTest);
-        
+
         cameraExecutor = Executors.newSingleThreadExecutor();
-        
+
         tts = new TextToSpeech(this, status -> {
             if (status == TextToSpeech.SUCCESS) {
                 tts.setLanguage(Locale.KOREAN);
             }
         });
-        
+
         if (btnSettings != null) {
             btnSettings.setOnClickListener(v -> showServerSettingsDialog());
         }
-        
+
         if (btnMockTest != null) {
             btnMockTest.setOnClickListener(v -> sendMockData());
         }
-        
+
         if (tvServerUrl != null) {
             tvServerUrl.setText("서버: " + ApiClient.getBaseUrl());
         }
-        
+
         if (checkCameraPermission()) {
             startCamera();
         } else {
             requestCameraPermission();
         }
     }
-    
+
     private boolean checkCameraPermission() {
-        return ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) 
-                == PackageManager.PERMISSION_GRANTED;
+        return ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED;
     }
-    
+
     private void requestCameraPermission() {
-        ActivityCompat.requestPermissions(this, 
-                new String[]{Manifest.permission.CAMERA}, 
+        ActivityCompat.requestPermissions(this,
+                new String[] { Manifest.permission.CAMERA },
                 CAMERA_PERMISSION_CODE);
     }
-    
+
     @Override
-    public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, 
-                                           @NonNull int[] grantResults) {
+    public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions,
+            @NonNull int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         if (requestCode == CAMERA_PERMISSION_CODE) {
             if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
@@ -129,11 +128,10 @@ public class MainActivity extends AppCompatActivity {
             }
         }
     }
-    
+
     private void startCamera() {
-        ListenableFuture<ProcessCameraProvider> cameraProviderFuture = 
-                ProcessCameraProvider.getInstance(this);
-        
+        ListenableFuture<ProcessCameraProvider> cameraProviderFuture = ProcessCameraProvider.getInstance(this);
+
         cameraProviderFuture.addListener(() -> {
             try {
                 ProcessCameraProvider cameraProvider = cameraProviderFuture.get();
@@ -143,20 +141,20 @@ public class MainActivity extends AppCompatActivity {
             }
         }, ContextCompat.getMainExecutor(this));
     }
-    
+
     private void bindCameraUseCases(ProcessCameraProvider cameraProvider) {
         Preview preview = new Preview.Builder().build();
         preview.setSurfaceProvider(previewView.getSurfaceProvider());
-        
+
         ImageAnalysis imageAnalysis = new ImageAnalysis.Builder()
                 .setTargetResolution(new Size(1280, 720))
                 .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                 .build();
-        
+
         imageAnalysis.setAnalyzer(cameraExecutor, this::analyzeImage);
-        
-        CameraSelector cameraSelector = CameraSelector.DEFAULT_BACK_CAMERA;
-        
+
+        CameraSelector cameraSelector = CameraSelector.DEFAULT_FRONT_CAMERA;
+
         try {
             cameraProvider.unbindAll();
             cameraProvider.bindToLifecycle(this, cameraSelector, preview, imageAnalysis);
@@ -164,46 +162,46 @@ public class MainActivity extends AppCompatActivity {
             Log.e(TAG, "카메라 바인딩 실패", e);
         }
     }
-    
+
     private void analyzeImage(ImageProxy image) {
         if (isProcessing) {
             image.close();
             return;
         }
-        
+
         try {
             ByteBuffer buffer = image.getPlanes()[0].getBuffer();
             byte[] bytes = new byte[buffer.remaining()];
             buffer.get(bytes);
-            
+
             PlanarYUVLuminanceSource source = new PlanarYUVLuminanceSource(
                     bytes, image.getWidth(), image.getHeight(), 0, 0,
                     image.getWidth(), image.getHeight(), false);
-            
+
             BinaryBitmap bitmap = new BinaryBitmap(new HybridBinarizer(source));
             MultiFormatReader reader = new MultiFormatReader();
-            
+
             Result result = reader.decode(bitmap);
             String qrData = result.getText();
-            
+
             isProcessing = true;
             runOnUiThread(() -> processQrCode(qrData));
-            
+
         } catch (Exception e) {
             // No QR found
         } finally {
             image.close();
         }
     }
-    
+
     private void processQrCode(String qrData) {
         tvStatus.setText("처리 중...");
-        
-        String deviceId = Settings.Secure.getString(getContentResolver(), 
+
+        String deviceId = Settings.Secure.getString(getContentResolver(),
                 Settings.Secure.ANDROID_ID);
-        
+
         QrScanRequest request = new QrScanRequest(qrData, deviceId);
-        
+
         ApiClient.getApiService().scanQr(request).enqueue(new Callback<QrScanResponse>() {
             @Override
             public void onResponse(Call<QrScanResponse> call, Response<QrScanResponse> response) {
@@ -219,7 +217,7 @@ public class MainActivity extends AppCompatActivity {
                 }
                 resetProcessing();
             }
-            
+
             @Override
             public void onFailure(Call<QrScanResponse> call, Throwable t) {
                 Log.e(TAG, "네트워크 오류", t);
@@ -228,16 +226,16 @@ public class MainActivity extends AppCompatActivity {
             }
         });
     }
-    
+
     private void showSuccess(QrScanResponse response) {
         if (response.getUserInfo() != null) {
             String name = response.getUserInfo().getName();
             String message = response.getUserInfo().getWelcomeMessage();
-            
+
             if (tts != null) {
                 tts.speak(name + "님 반갑습니다", TextToSpeech.QUEUE_FLUSH, null, null);
             }
-            
+
             Intent intent = new Intent(this, ResultActivity.class);
             intent.putExtra("success", true);
             intent.putExtra("message", message);
@@ -245,36 +243,36 @@ public class MainActivity extends AppCompatActivity {
             startActivity(intent);
         }
     }
-    
+
     private void showError(String message) {
         tvStatus.setText("스캔 대기 중");
         Toast.makeText(this, message, Toast.LENGTH_SHORT).show();
-        
+
         if (tts != null) {
             tts.speak("오류가 발생했습니다", TextToSpeech.QUEUE_FLUSH, null, null);
         }
     }
-    
+
     private void resetProcessing() {
         new android.os.Handler().postDelayed(() -> {
             isProcessing = false;
             tvStatus.setText("스캔 대기 중");
         }, 3000);
     }
-    
+
     /**
      * 서버 설정 다이얼로그 (버튼 및 여백 개선)
      */
     private void showServerSettingsDialog() {
         AlertDialog.Builder builder = new AlertDialog.Builder(this);
-        builder.setTitle("서버 주소 설정");
-        builder.setMessage("API 서버의 주소를 입력하세요.");
-        
+        builder.setTitle("서버 IP 설정");
+        builder.setMessage("서버 IP 주소만 입력하세요 (http://와 :8080은 자동 추가됩니다)");
+
         // EditText에 여백 주기 위한 컨테이너 생성
         final EditText input = new EditText(this);
-        input.setHint(ApiClient.getBaseUrl());
+        input.setHint("예: 192.168.0.100");
         input.setSingleLine(true);
-        
+
         FrameLayout container = new FrameLayout(this);
         FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT);
@@ -283,15 +281,14 @@ public class MainActivity extends AppCompatActivity {
         params.topMargin = 20;
         input.setLayoutParams(params);
         container.addView(input);
-        
+
         builder.setView(container);
-        
+
         builder.setPositiveButton("저장", (dialog, which) -> {
-            String url = input.getText().toString().trim();
-            if (!url.isEmpty()) {
-                if (!url.startsWith("http")) {
-                    url = "http://" + url;
-                }
+            String ip = input.getText().toString().trim();
+            if (!ip.isEmpty()) {
+                // IP만 받아서 http://와 :8080 자동 추가
+                String url = "http://" + ip + ":8080";
                 ApiClient.setBaseUrl(url);
                 if (tvServerUrl != null) {
                     tvServerUrl.setText("서버: " + url);
@@ -299,17 +296,19 @@ public class MainActivity extends AppCompatActivity {
                 Toast.makeText(this, "서버 주소가 저장되었습니다", Toast.LENGTH_SHORT).show();
             }
         });
-        
+
         builder.setNegativeButton("취소", null);
-        
+
         AlertDialog dialog = builder.create();
         dialog.show();
-        
+
         // 버튼 색상을 명시적으로 파란색으로 변경 (안 보임 방지)
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setTextColor(ContextCompat.getColor(this, android.R.color.holo_blue_dark));
-        dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setTextColor(ContextCompat.getColor(this, android.R.color.darker_gray));
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+                .setTextColor(ContextCompat.getColor(this, android.R.color.holo_blue_dark));
+        dialog.getButton(AlertDialog.BUTTON_NEGATIVE)
+                .setTextColor(ContextCompat.getColor(this, android.R.color.darker_gray));
     }
-    
+
     private void sendMockData() {
         if (isProcessing) {
             Toast.makeText(this, "처리 중입니다...", Toast.LENGTH_SHORT).show();
@@ -319,14 +318,14 @@ public class MainActivity extends AppCompatActivity {
         tvStatus.setText("테스트 중...");
         processQrCode(mockQrCode);
     }
-    
+
     @Override
     protected void onResume() {
         super.onResume();
         isProcessing = false;
         tvStatus.setText("스캔 대기 중");
     }
-    
+
     @Override
     protected void onDestroy() {
         super.onDestroy();
