@@ -7,7 +7,6 @@ public class UserInfo {
     private String name;
     private String birthDate;
     private boolean inRegistry;
-    private String welcomeMessage;
     
     public String getName() {
         return name;
@@ -31,13 +30,5 @@ public class UserInfo {
     
     public void setInRegistry(boolean inRegistry) {
         this.inRegistry = inRegistry;
-    }
-    
-    public String getWelcomeMessage() {
-        return welcomeMessage;
-    }
-    
-    public void setWelcomeMessage(String welcomeMessage) {
-        this.welcomeMessage = welcomeMessage;
     }
 }

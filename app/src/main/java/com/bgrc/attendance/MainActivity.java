@@ -228,10 +228,9 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void showSuccess(QrScanResponse response) {
-        if (response.getUserInfo() != null) {
-            String name = response.getUserInfo().getName();
-            String message = response.getUserInfo().getWelcomeMessage();
-
+        if (response.getData() != null && response.getData().getUserInfo() != null) {
+            String name = response.getData().getUserInfo().getName();
+            String message = response.getData().getWelcomeMessage();
             if (tts != null) {
                 tts.speak(name + "님 반갑습니다", TextToSpeech.QUEUE_FLUSH, null, null);
             }
@@ -314,7 +313,7 @@ public class MainActivity extends AppCompatActivity {
             Toast.makeText(this, "처리 중입니다...", Toast.LENGTH_SHORT).show();
             return;
         }
-        String mockQrCode = "박태구/1969-02-21/북구장애인종합복지관";
+        String mockQrCode = "홍길동/1990-01-15/북구장애인종합복지관";
         tvStatus.setText("테스트 중...");
         processQrCode(mockQrCode);
     }
