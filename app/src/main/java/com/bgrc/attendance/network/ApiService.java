@@ -22,6 +22,6 @@ public interface ApiService {
     /**
      * 서버 상태 확인
      */
-    @GET("/api/qr/status")
+    @GET("/api/status")
     Call<Object> getStatus();
 }
