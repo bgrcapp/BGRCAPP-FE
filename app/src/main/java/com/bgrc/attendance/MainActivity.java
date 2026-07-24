@@ -10,9 +10,12 @@ import android.speech.tts.TextToSpeech;
 import android.util.Log;
 import android.util.Size;
 import android.view.Gravity;
+import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -62,14 +65,19 @@ public class MainActivity extends AppCompatActivity {
     private TextView tvServerUrl;
     private android.view.View btnSettings;
     private Button btnMockTest;
+    private Button btnViewLogs;
 
     private ExecutorService cameraExecutor;
     private TextToSpeech tts;
     private boolean isProcessing = false;
 
+    private static final String QR_SCAN_PATH = "api/qr/scan";
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        ApiClient.initialize(this);
         setContentView(R.layout.activity_main);
 
         previewView = findViewById(R.id.previewView);
@@ -77,6 +85,7 @@ public class MainActivity extends AppCompatActivity {
         tvServerUrl = findViewById(R.id.tvServerUrl);
         btnSettings = findViewById(R.id.btnSettings);
         btnMockTest = findViewById(R.id.btnMockTest);
+        btnViewLogs = findViewById(R.id.btnViewLogs);
 
         cameraExecutor = Executors.newSingleThreadExecutor();
 
@@ -88,6 +97,10 @@ public class MainActivity extends AppCompatActivity {
 
         if (btnSettings != null) {
             btnSettings.setOnClickListener(v -> showServerSettingsDialog());
+        }
+
+        if (btnViewLogs != null) {
+            btnViewLogs.setOnClickListener(v -> showLogsDialog());
         }
 
         if (btnMockTest != null) {
@@ -213,15 +226,14 @@ public class MainActivity extends AppCompatActivity {
                         showError(result.getMessage());
                     }
                 } else {
-                    showError("서버 응답 오류");
+                    showError("서버 응답 오류 (HTTP " + response.code() + ")");
                 }
                 resetProcessing();
             }
 
             @Override
             public void onFailure(Call<QrScanResponse> call, Throwable t) {
-                Log.e(TAG, "네트워크 오류", t);
-                showError("서버 연결 실패 (5초 초과)");
+                showError("서버 연결 실패 (5초 초과)", t);
                 resetProcessing();
             }
         });
@@ -244,12 +256,60 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void showError(String message) {
-        tvStatus.setText("스캔 대기 중");
-        Toast.makeText(this, message, Toast.LENGTH_SHORT).show();
+        showError(message, null);
+    }
 
-        if (tts != null) {
-            tts.speak("오류가 발생했습니다", TextToSpeech.QUEUE_FLUSH, null, null);
+    private void showError(String message, Throwable throwable) {
+        tvStatus.setText("스캔 대기 중");
+        String displayMessage = message == null || message.trim().isEmpty()
+                ? "알 수 없는 오류"
+                : message;
+        String requestUrl = ApiClient.getBaseUrl() + QR_SCAN_PATH;
+        String logMessage = "오류: " + displayMessage + "\n요청 경로: " + requestUrl;
+
+        AppLogStore.append(this, "ERROR", logMessage, throwable);
+        if (throwable == null) {
+            Log.e(TAG, logMessage);
+        } else {
+            Log.e(TAG, logMessage, throwable);
         }
+
+        Toast.makeText(this, displayMessage, Toast.LENGTH_SHORT).show();
+    }
+
+    private void showLogsDialog() {
+        TextView pathView = new TextView(this);
+        pathView.setText("로그 파일 경로\n" + AppLogStore.getLogFilePath(this));
+        pathView.setTextSize(12);
+        pathView.setPadding(24, 16, 24, 16);
+
+        TextView logView = new TextView(this);
+        String logs = AppLogStore.read(this);
+        int maxDisplayLength = 30000;
+        if (logs.length() > maxDisplayLength) {
+            logs = "... (오래된 로그 일부 생략) ...\n"
+                    + logs.substring(logs.length() - maxDisplayLength);
+        }
+        logView.setText(logs);
+        logView.setTextIsSelectable(true);
+        logView.setTextSize(12);
+        logView.setPadding(24, 16, 24, 16);
+
+        ScrollView scrollView = new ScrollView(this);
+        scrollView.addView(logView);
+
+        LinearLayout container = new LinearLayout(this);
+        container.setOrientation(LinearLayout.VERTICAL);
+        container.addView(pathView);
+        container.addView(scrollView, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                (int) (getResources().getDisplayMetrics().heightPixels * 0.55f)));
+
+        new AlertDialog.Builder(this)
+                .setTitle("앱 로그")
+                .setView(container)
+                .setPositiveButton("닫기", null)
+                .show();
     }
 
     private void resetProcessing() {
@@ -290,7 +350,7 @@ public class MainActivity extends AppCompatActivity {
                 String url = "http://" + ip + ":8080";
                 ApiClient.setBaseUrl(url);
                 if (tvServerUrl != null) {
-                    tvServerUrl.setText("서버: " + url);
+                    tvServerUrl.setText("서버: " + ApiClient.getBaseUrl());
                 }
                 Toast.makeText(this, "서버 주소가 저장되었습니다", Toast.LENGTH_SHORT).show();
             }

@@ -67,6 +67,23 @@
             android:layout_marginTop="4dp" />
     </LinearLayout>
 
+    <Button
+        android:id="@+id/btnViewLogs"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:layout_marginEnd="20dp"
+        android:backgroundTint="#99000000"
+        android:minHeight="0dp"
+        android:paddingHorizontal="12dp"
+        android:paddingVertical="6dp"
+        android:text="로그 확인하기"
+        android:textColor="#FFFFFF"
+        android:textSize="12sp"
+        app:cornerRadius="8dp"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/btnSettings" />
+
     <!-- 중앙 스캔 가이드 -->
     <View
         android:layout_width="280dp"

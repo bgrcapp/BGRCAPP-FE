@@ -18,6 +18,8 @@
 - **음성 안내**: TTS를 활용한 환영 메시지 음성 출력
 - **중복 방지**: 3초 대기를 통한 중복 스캔 방지
 - **서버 설정**: 앱 내에서 서버 URL 동적 변경 가능
+- **화면 유지**: 앱 실행 중 화면 자동 꺼짐 방지
+- **오류 로그**: 오류를 Toast와 앱 내부 로그 파일에 기록하고 화면에서 확인 가능
 
 ## ☁️ How to Run
 
@@ -33,10 +35,11 @@
    `app/src/main/java/com/bgrc/attendance/network/ApiClient.java`에서 기본 서버 주소 설정:
    
    ```java
-   private static String currentBaseUrl = "http://192.168.0.1:8080";
+   private static final String DEFAULT_BASE_URL = "http://192.168.0.1:8080/";
    ```
    
-   또는 앱 실행 후 **서버 설정** 버튼으로 동적 변경 가능
+   또는 앱 실행 후 **서버 설정** 버튼으로 동적 변경 가능하며, 저장된 주소는 앱 내부의
+   `server_config.json`에 저장되고 다음 실행 시 자동으로 읽힙니다.
 
 3. **Build & Run**
 
@@ -110,4 +113,3 @@
 | [@feralshining](https://github.com/feralshining) | GitHub Copilot |
 
 ---
-

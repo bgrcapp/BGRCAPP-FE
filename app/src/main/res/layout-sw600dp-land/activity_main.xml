@@ -78,6 +78,20 @@
         </LinearLayout>
 
         <Button
+            android:id="@+id/btnViewLogs"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:backgroundTint="#99000000"
+            android:minHeight="0dp"
+            android:paddingHorizontal="18dp"
+            android:paddingVertical="8dp"
+            android:text="로그 확인하기"
+            android:textColor="#FFFFFF"
+            android:textSize="14sp"
+            app:cornerRadius="8dp" />
+
+        <Button
             android:id="@+id/btnMockTest"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"

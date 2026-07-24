@@ -1,5 +1,7 @@
 package com.bgrc.attendance.network;
 
+import android.content.Context;
+
 import okhttp3.OkHttpClient;
 import okhttp3.logging.HttpLoggingInterceptor;
 import retrofit2.Retrofit;
@@ -11,14 +13,28 @@ import java.util.concurrent.TimeUnit;
  * Retrofit 클라이언트
  */
 public class ApiClient {
-    
-    private static String currentBaseUrl = "http://192.168.0.1:8080";
+
+    private static final String DEFAULT_BASE_URL = "http://192.168.0.1:8080/";
+
+    private static String currentBaseUrl = DEFAULT_BASE_URL;
+    private static ServerConfigStore serverConfigStore;
     
     private static Retrofit retrofit;
     private static ApiService apiService;
     
     // 타임아웃 설정 (5초)
     private static final int TIMEOUT_SECONDS = 5;
+
+    /**
+     * 앱 시작 시 내부 JSON 설정을 읽어 현재 서버 주소를 초기화합니다.
+     */
+    public static void initialize(Context context) {
+        serverConfigStore = new ServerConfigStore(context);
+        currentBaseUrl = normalizeBaseUrl(
+                serverConfigStore.loadBaseUrl(DEFAULT_BASE_URL));
+        retrofit = null;
+        apiService = null;
+    }
     
     /**
      * 현재 설정된 Base URL 가져오기
@@ -51,9 +67,20 @@ public class ApiClient {
      * 서버 URL 변경
      */
     public static void setBaseUrl(String baseUrl) {
-        currentBaseUrl = baseUrl;
-        retrofit = createRetrofit(baseUrl);
+        currentBaseUrl = normalizeBaseUrl(baseUrl);
+        if (serverConfigStore != null) {
+            serverConfigStore.saveBaseUrl(currentBaseUrl);
+        }
+        retrofit = createRetrofit(currentBaseUrl);
         apiService = retrofit.create(ApiService.class);
+    }
+
+    private static String normalizeBaseUrl(String baseUrl) {
+        String normalizedUrl = baseUrl == null ? "" : baseUrl.trim();
+        if (normalizedUrl.isEmpty()) {
+            return DEFAULT_BASE_URL;
+        }
+        return normalizedUrl.endsWith("/") ? normalizedUrl : normalizedUrl + "/";
     }
     
     /**
