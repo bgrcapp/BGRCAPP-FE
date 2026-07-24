@@ -1,6 +1,7 @@
 package com.bgrc.attendance;
 
 import android.Manifest;
+import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
@@ -15,8 +16,6 @@ import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.FrameLayout;
-import android.widget.LinearLayout;
-import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -31,6 +30,7 @@ import androidx.camera.lifecycle.ProcessCameraProvider;
 import androidx.camera.view.PreviewView;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
+import androidx.core.content.FileProvider;
 
 import com.bgrc.attendance.model.QrScanRequest;
 import com.bgrc.attendance.model.QrScanResponse;
@@ -46,6 +46,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.io.IOException;
+import java.io.File;
 import java.nio.ByteBuffer;
 import java.net.ConnectException;
 import java.net.SocketTimeoutException;
@@ -106,7 +107,7 @@ public class MainActivity extends AppCompatActivity {
         }
 
         if (btnViewLogs != null) {
-            btnViewLogs.setOnClickListener(v -> showLogsDialog());
+            btnViewLogs.setOnClickListener(v -> openLogsInExplorer());
         }
 
         if (btnMockTest != null) {
@@ -361,39 +362,29 @@ public class MainActivity extends AppCompatActivity {
         return "서버 응답 형식 오류";
     }
 
-    private void showLogsDialog() {
-        TextView pathView = new TextView(this);
-        pathView.setText("로그 파일 경로\n" + AppLogStore.getLogFilePath(this));
-        pathView.setTextSize(12);
-        pathView.setPadding(24, 16, 24, 16);
+    private void openLogsInExplorer() {
+        AppLogStore.append(this, "INFO", "사용자가 로그 파일 열기를 요청했습니다.", null);
 
-        TextView logView = new TextView(this);
-        String logs = AppLogStore.read(this);
-        int maxDisplayLength = 30000;
-        if (logs.length() > maxDisplayLength) {
-            logs = "... (오래된 로그 일부 생략) ...\n"
-                    + logs.substring(logs.length() - maxDisplayLength);
+        File logFile = AppLogStore.getLogFile(this);
+        if (!logFile.exists()) {
+            Toast.makeText(this, "로그 파일을 준비하지 못했습니다.", Toast.LENGTH_SHORT).show();
+            return;
         }
-        logView.setText(logs);
-        logView.setTextIsSelectable(true);
-        logView.setTextSize(12);
-        logView.setPadding(24, 16, 24, 16);
 
-        ScrollView scrollView = new ScrollView(this);
-        scrollView.addView(logView);
+        Uri logFileUri = FileProvider.getUriForFile(
+                this,
+                getPackageName() + ".logfileprovider",
+                logFile);
+        Intent openLogIntent = new Intent(Intent.ACTION_VIEW)
+                .setDataAndType(logFileUri, "text/plain")
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
 
-        LinearLayout container = new LinearLayout(this);
-        container.setOrientation(LinearLayout.VERTICAL);
-        container.addView(pathView);
-        container.addView(scrollView, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                (int) (getResources().getDisplayMetrics().heightPixels * 0.55f)));
-
-        new AlertDialog.Builder(this)
-                .setTitle("앱 로그")
-                .setView(container)
-                .setPositiveButton("닫기", null)
-                .show();
+        try {
+            startActivity(Intent.createChooser(openLogIntent, "로그 파일을 열 앱 선택"));
+        } catch (ActivityNotFoundException e) {
+            AppLogStore.append(this, "WARN", "로그 파일을 열 앱을 찾지 못했습니다.", e);
+            Toast.makeText(this, "로그 파일을 열 파일 탐색기 또는 뷰어가 없습니다.", Toast.LENGTH_LONG).show();
+        }
     }
 
     private void resetProcessing() {

@@ -24,7 +24,7 @@ public class ApiClient {
     private static ApiService apiService;
     
     // 타임아웃 설정 (5초)
-    private static final int TIMEOUT_SECONDS = 5;
+    private static final int TIMEOUT_SECONDS = 8;
 
     /**
      * 앱 시작 시 내부 JSON 설정을 읽어 현재 서버 주소를 초기화합니다.

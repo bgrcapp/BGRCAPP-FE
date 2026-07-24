@@ -76,7 +76,10 @@ public final class AppLogStore {
         return getLogFile(context).getAbsolutePath();
     }
 
-    private static File getLogFile(Context context) {
+    /**
+     * 파일 탐색기나 텍스트 뷰어에 공유할 로그 파일입니다.
+     */
+    public static File getLogFile(Context context) {
         return new File(context.getApplicationContext().getFilesDir(), LOG_FILE_NAME);
     }
 }
