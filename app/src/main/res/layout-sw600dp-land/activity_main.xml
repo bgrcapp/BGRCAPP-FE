@@ -77,19 +77,36 @@
                 android:layout_marginTop="6dp" />
         </LinearLayout>
 
-        <Button
+        <LinearLayout
             android:id="@+id/btnViewLogs"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:backgroundTint="#99000000"
-            android:minHeight="0dp"
-            android:paddingHorizontal="18dp"
-            android:paddingVertical="8dp"
-            android:text="로그 확인하기"
-            android:textColor="#FFFFFF"
-            android:textSize="14sp"
-            app:cornerRadius="8dp" />
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:padding="15dp">
+
+            <ImageView
+                android:layout_width="52dp"
+                android:layout_height="52dp"
+                android:contentDescription="로그 확인"
+                android:src="@android:drawable/ic_menu_recent_history"
+                app:tint="#FFFFFF" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:shadowColor="#80000000"
+                android:shadowDx="2"
+                android:shadowDy="2"
+                android:shadowRadius="4"
+                android:text="로그 확인"
+                android:textColor="#FFFFFF"
+                android:textSize="18sp"
+                android:textStyle="bold" />
+        </LinearLayout>
 
         <Button
             android:id="@+id/btnMockTest"
@@ -122,7 +139,6 @@
         android:id="@+id/tvStatus"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="스캔 대기 중"
         android:textSize="30sp"
         android:textStyle="bold"
         android:textColor="#FFFFFF"
@@ -132,17 +148,9 @@
         android:paddingVertical="18dp"
         android:layout_marginBottom="25dp"
         android:elevation="8dp"
+        android:visibility="gone"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent" />
-
-    <!-- 숨겨진 데이터 홀더 -->
-    <TextView
-        android:id="@+id/tvServerUrl"
-        android:layout_width="0dp"
-        android:layout_height="0dp"
-        android:visibility="gone"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent" />
 
 </androidx.constraintlayout.widget.ConstraintLayout>

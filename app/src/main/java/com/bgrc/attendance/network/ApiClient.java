@@ -18,6 +18,7 @@ public class ApiClient {
 
     private static String currentBaseUrl = DEFAULT_BASE_URL;
     private static ServerConfigStore serverConfigStore;
+    private static boolean hasSavedBaseUrl;
     
     private static Retrofit retrofit;
     private static ApiService apiService;
@@ -32,6 +33,7 @@ public class ApiClient {
         serverConfigStore = new ServerConfigStore(context);
         currentBaseUrl = normalizeBaseUrl(
                 serverConfigStore.loadBaseUrl(DEFAULT_BASE_URL));
+        hasSavedBaseUrl = serverConfigStore.hasSavedBaseUrl();
         retrofit = null;
         apiService = null;
     }
@@ -41,6 +43,13 @@ public class ApiClient {
      */
     public static String getBaseUrl() {
         return currentBaseUrl;
+    }
+
+    /**
+     * 현재 주소가 내부 JSON 설정에서 읽힌 값인지 확인합니다.
+     */
+    public static boolean hasSavedBaseUrl() {
+        return hasSavedBaseUrl;
     }
     
     /**
@@ -69,7 +78,7 @@ public class ApiClient {
     public static void setBaseUrl(String baseUrl) {
         currentBaseUrl = normalizeBaseUrl(baseUrl);
         if (serverConfigStore != null) {
-            serverConfigStore.saveBaseUrl(currentBaseUrl);
+            hasSavedBaseUrl = serverConfigStore.saveBaseUrl(currentBaseUrl);
         }
         retrofit = createRetrofit(currentBaseUrl);
         apiService = retrofit.create(ApiService.class);

@@ -67,22 +67,37 @@
             android:layout_marginTop="4dp" />
     </LinearLayout>
 
-    <Button
+    <LinearLayout
         android:id="@+id/btnViewLogs"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="4dp"
         android:layout_marginEnd="20dp"
-        android:backgroundTint="#99000000"
-        android:minHeight="0dp"
-        android:paddingHorizontal="12dp"
-        android:paddingVertical="6dp"
-        android:text="로그 확인하기"
-        android:textColor="#FFFFFF"
-        android:textSize="12sp"
-        app:cornerRadius="8dp"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:padding="15dp"
         app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/btnSettings" />
+        app:layout_constraintTop_toBottomOf="@id/btnSettings">
+
+        <ImageView
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:contentDescription="로그 확인"
+            android:src="@android:drawable/ic_menu_recent_history"
+            android:tint="#FFFFFF" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:shadowColor="#80000000"
+            android:shadowDx="2"
+            android:shadowDy="2"
+            android:shadowRadius="4"
+            android:text="로그 확인"
+            android:textColor="#FFFFFF"
+            android:textSize="14sp" />
+    </LinearLayout>
 
     <!-- 중앙 스캔 가이드 -->
     <View
@@ -99,25 +114,16 @@
         android:id="@+id/tvStatus"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="스캔 대기 중"
         android:textSize="20sp"
         android:textStyle="bold"
         android:textColor="#FFFFFF"
         android:background="#80000000"
         android:padding="15dp"
         android:layout_marginBottom="30dp"
+        android:visibility="gone"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent" />
-
-    <!-- 숨겨진 요소들 (코드 호환성) -->
-    <TextView
-        android:id="@+id/tvServerUrl"
-        android:layout_width="0dp"
-        android:layout_height="0dp"
-        android:visibility="gone"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent" />
 
     <Button
         android:id="@+id/btnMockTest"

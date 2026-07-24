@@ -3,13 +3,14 @@ package com.bgrc.attendance;
 import android.Manifest;
 import android.content.Intent;
 import android.content.pm.PackageManager;
-import android.os.Build;
+import android.net.Uri;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.Settings;
 import android.speech.tts.TextToSpeech;
 import android.util.Log;
 import android.util.Size;
-import android.view.Gravity;
 import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.EditText;
@@ -22,7 +23,6 @@ import android.widget.Toast;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.camera.core.Camera;
 import androidx.camera.core.CameraSelector;
 import androidx.camera.core.ImageAnalysis;
 import androidx.camera.core.ImageProxy;
@@ -42,7 +42,14 @@ import com.google.zxing.PlanarYUVLuminanceSource;
 import com.google.zxing.Result;
 import com.google.zxing.common.HybridBinarizer;
 
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.io.IOException;
 import java.nio.ByteBuffer;
+import java.net.ConnectException;
+import java.net.SocketTimeoutException;
+import java.net.UnknownHostException;
 import java.util.Locale;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
@@ -51,6 +58,7 @@ import java.util.concurrent.Executors;
 import retrofit2.Call;
 import retrofit2.Callback;
 import retrofit2.Response;
+import okhttp3.ResponseBody;
 
 /**
  * QR 스캔 메인 화면
@@ -62,13 +70,15 @@ public class MainActivity extends AppCompatActivity {
 
     private PreviewView previewView;
     private TextView tvStatus;
-    private TextView tvServerUrl;
     private android.view.View btnSettings;
     private Button btnMockTest;
-    private Button btnViewLogs;
+    private android.view.View btnViewLogs;
 
     private ExecutorService cameraExecutor;
     private TextToSpeech tts;
+    private final Handler uiHandler = new Handler(Looper.getMainLooper());
+    private boolean isTtsReady = false;
+    private String pendingWelcomeMessage;
     private boolean isProcessing = false;
 
     private static final String QR_SCAN_PATH = "api/qr/scan";
@@ -82,18 +92,14 @@ public class MainActivity extends AppCompatActivity {
 
         previewView = findViewById(R.id.previewView);
         tvStatus = findViewById(R.id.tvStatus);
-        tvServerUrl = findViewById(R.id.tvServerUrl);
         btnSettings = findViewById(R.id.btnSettings);
         btnMockTest = findViewById(R.id.btnMockTest);
         btnViewLogs = findViewById(R.id.btnViewLogs);
 
         cameraExecutor = Executors.newSingleThreadExecutor();
 
-        tts = new TextToSpeech(this, status -> {
-            if (status == TextToSpeech.SUCCESS) {
-                tts.setLanguage(Locale.KOREAN);
-            }
-        });
+        tts = new TextToSpeech(this,
+                status -> uiHandler.post(() -> handleTtsInitialization(status)));
 
         if (btnSettings != null) {
             btnSettings.setOnClickListener(v -> showServerSettingsDialog());
@@ -105,10 +111,6 @@ public class MainActivity extends AppCompatActivity {
 
         if (btnMockTest != null) {
             btnMockTest.setOnClickListener(v -> sendMockData());
-        }
-
-        if (tvServerUrl != null) {
-            tvServerUrl.setText("서버: " + ApiClient.getBaseUrl());
         }
 
         if (checkCameraPermission()) {
@@ -208,7 +210,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void processQrCode(String qrData) {
-        tvStatus.setText("처리 중...");
+        showProcessingStatus();
 
         String deviceId = Settings.Secure.getString(getContentResolver(),
                 Settings.Secure.ANDROID_ID);
@@ -225,15 +227,17 @@ public class MainActivity extends AppCompatActivity {
                     } else {
                         showError(result.getMessage());
                     }
+                } else if (response.isSuccessful()) {
+                    showError("서버 응답 형식 오류: 응답 본문이 없습니다.");
                 } else {
-                    showError("서버 응답 오류 (HTTP " + response.code() + ")");
+                    showError(getHttpErrorMessage(response));
                 }
                 resetProcessing();
             }
 
             @Override
             public void onFailure(Call<QrScanResponse> call, Throwable t) {
-                showError("서버 연결 실패 (5초 초과)", t);
+                showError(getNetworkErrorMessage(t), t);
                 resetProcessing();
             }
         });
@@ -243,15 +247,62 @@ public class MainActivity extends AppCompatActivity {
         if (response.getData() != null && response.getData().getUserInfo() != null) {
             String name = response.getData().getUserInfo().getName();
             String message = response.getData().getWelcomeMessage();
-            if (tts != null) {
-                tts.speak(name + "님 반갑습니다", TextToSpeech.QUEUE_FLUSH, null, null);
-            }
+            hideStatus();
+            speakWelcome(name + "님 반갑습니다");
 
             Intent intent = new Intent(this, ResultActivity.class);
             intent.putExtra("success", true);
             intent.putExtra("message", message);
             intent.putExtra("name", name);
             startActivity(intent);
+        } else {
+            showError("서버 응답 형식 오류: 성공 데이터가 없습니다.");
+        }
+    }
+
+    private void speakWelcome(String message) {
+        if (tts == null || !isTtsReady) {
+            pendingWelcomeMessage = message;
+            Log.i(TAG, "TTS 준비 완료 전 안내 문구를 대기열에 저장했습니다.");
+            return;
+        }
+
+        int speakResult = tts.speak(message, TextToSpeech.QUEUE_FLUSH, null, "welcome_message");
+        if (speakResult == TextToSpeech.ERROR) {
+            logTtsIssue("TTS 재생 요청 실패", null);
+        }
+    }
+
+    private void handleTtsInitialization(int status) {
+        if (isDestroyed() || tts == null) {
+            return;
+        }
+        if (status != TextToSpeech.SUCCESS) {
+            logTtsIssue("TTS 초기화 실패: " + status, null);
+            return;
+        }
+
+        int languageResult = tts.setLanguage(Locale.KOREAN);
+        isTtsReady = languageResult != TextToSpeech.LANG_MISSING_DATA
+                && languageResult != TextToSpeech.LANG_NOT_SUPPORTED;
+        if (!isTtsReady) {
+            logTtsIssue("한국어 TTS를 사용할 수 없습니다: " + languageResult, null);
+            return;
+        }
+
+        if (pendingWelcomeMessage != null) {
+            String message = pendingWelcomeMessage;
+            pendingWelcomeMessage = null;
+            speakWelcome(message);
+        }
+    }
+
+    private void logTtsIssue(String message, Throwable throwable) {
+        AppLogStore.append(this, "WARN", message, throwable);
+        if (throwable == null) {
+            Log.w(TAG, message);
+        } else {
+            Log.w(TAG, message, throwable);
         }
     }
 
@@ -260,7 +311,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void showError(String message, Throwable throwable) {
-        tvStatus.setText("스캔 대기 중");
+        hideStatus();
         String displayMessage = message == null || message.trim().isEmpty()
                 ? "알 수 없는 오류"
                 : message;
@@ -275,6 +326,39 @@ public class MainActivity extends AppCompatActivity {
         }
 
         Toast.makeText(this, displayMessage, Toast.LENGTH_SHORT).show();
+    }
+
+    private String getHttpErrorMessage(Response<?> response) {
+        String fallbackMessage = "서버 응답 오류 (HTTP " + response.code() + ")";
+        ResponseBody errorBody = response.errorBody();
+        if (errorBody == null) {
+            return fallbackMessage;
+        }
+
+        try {
+            String errorContent = errorBody.string();
+            String message = new JSONObject(errorContent).optString("message", "").trim();
+            return message.isEmpty() ? fallbackMessage : message;
+        } catch (IOException | JSONException e) {
+            Log.w(TAG, "HTTP 오류 본문을 읽지 못했습니다.", e);
+            return fallbackMessage;
+        }
+    }
+
+    private String getNetworkErrorMessage(Throwable throwable) {
+        if (throwable instanceof SocketTimeoutException) {
+            return "서버 응답 시간 초과 (5초)";
+        }
+        if (throwable instanceof UnknownHostException) {
+            return "서버 주소를 찾을 수 없습니다";
+        }
+        if (throwable instanceof ConnectException) {
+            return "서버 연결에 실패했습니다";
+        }
+        if (throwable instanceof IOException) {
+            return "네트워크 연결이 불안정합니다";
+        }
+        return "서버 응답 형식 오류";
     }
 
     private void showLogsDialog() {
@@ -313,10 +397,24 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void resetProcessing() {
-        new android.os.Handler().postDelayed(() -> {
+        uiHandler.postDelayed(() -> {
             isProcessing = false;
-            tvStatus.setText("스캔 대기 중");
+            hideStatus();
         }, 3000);
+    }
+
+    private void showProcessingStatus() {
+        if (tvStatus != null) {
+            tvStatus.setText("처리 중...");
+            tvStatus.setVisibility(android.view.View.VISIBLE);
+        }
+    }
+
+    private void hideStatus() {
+        if (tvStatus != null) {
+            tvStatus.setText("");
+            tvStatus.setVisibility(android.view.View.GONE);
+        }
     }
 
     /**
@@ -331,6 +429,11 @@ public class MainActivity extends AppCompatActivity {
         final EditText input = new EditText(this);
         input.setHint("예: 192.168.0.100");
         input.setSingleLine(true);
+        String savedServerIp = getSavedServerIp();
+        if (!savedServerIp.isEmpty()) {
+            input.setText(savedServerIp);
+            input.setSelection(input.length());
+        }
 
         FrameLayout container = new FrameLayout(this);
         FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
@@ -349,9 +452,6 @@ public class MainActivity extends AppCompatActivity {
                 // IP만 받아서 http://와 :8080 자동 추가
                 String url = "http://" + ip + ":8080";
                 ApiClient.setBaseUrl(url);
-                if (tvServerUrl != null) {
-                    tvServerUrl.setText("서버: " + ApiClient.getBaseUrl());
-                }
                 Toast.makeText(this, "서버 주소가 저장되었습니다", Toast.LENGTH_SHORT).show();
             }
         });
@@ -368,13 +468,20 @@ public class MainActivity extends AppCompatActivity {
                 .setTextColor(ContextCompat.getColor(this, android.R.color.darker_gray));
     }
 
+    private String getSavedServerIp() {
+        if (!ApiClient.hasSavedBaseUrl()) {
+            return "";
+        }
+        String host = Uri.parse(ApiClient.getBaseUrl()).getHost();
+        return host == null ? "" : host;
+    }
+
     private void sendMockData() {
         if (isProcessing) {
             Toast.makeText(this, "처리 중입니다...", Toast.LENGTH_SHORT).show();
             return;
         }
         String mockQrCode = "홍길동/1990-01-15/북구장애인종합복지관";
-        tvStatus.setText("테스트 중...");
         processQrCode(mockQrCode);
     }
 
@@ -382,7 +489,7 @@ public class MainActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         isProcessing = false;
-        tvStatus.setText("스캔 대기 중");
+        hideStatus();
     }
 
     @Override
@@ -390,6 +497,8 @@ public class MainActivity extends AppCompatActivity {
         super.onDestroy();
         cameraExecutor.shutdown();
         if (tts != null) {
+            isTtsReady = false;
+            pendingWelcomeMessage = null;
             tts.stop();
             tts.shutdown();
         }

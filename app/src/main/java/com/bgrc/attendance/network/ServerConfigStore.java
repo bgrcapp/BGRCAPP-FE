@@ -23,6 +23,7 @@ public class ServerConfigStore {
     private static final String BASE_URL_KEY = "baseUrl";
 
     private final Context context;
+    private boolean hasSavedBaseUrl;
 
     public ServerConfigStore(Context context) {
         this.context = context.getApplicationContext();
@@ -34,6 +35,7 @@ public class ServerConfigStore {
      */
     public String loadBaseUrl(String defaultBaseUrl) {
         StringBuilder content = new StringBuilder();
+        hasSavedBaseUrl = false;
 
         try (FileInputStream inputStream = context.openFileInput(CONFIG_FILE_NAME);
              BufferedReader reader = new BufferedReader(
@@ -44,29 +46,40 @@ public class ServerConfigStore {
             }
 
             String savedBaseUrl = new JSONObject(content.toString()).optString(BASE_URL_KEY, "").trim();
-            return savedBaseUrl.isEmpty() ? defaultBaseUrl : savedBaseUrl;
+            if (savedBaseUrl.isEmpty()) {
+                return defaultBaseUrl;
+            }
+            hasSavedBaseUrl = true;
+            return savedBaseUrl;
         } catch (IOException | JSONException e) {
             Log.i(TAG, "저장된 서버 설정이 없어 기본 주소를 사용합니다", e);
             return defaultBaseUrl;
         }
     }
 
+    public boolean hasSavedBaseUrl() {
+        return hasSavedBaseUrl;
+    }
+
     /**
      * 서버 주소를 JSON 파일에 저장합니다.
      */
-    public void saveBaseUrl(String baseUrl) {
+    public boolean saveBaseUrl(String baseUrl) {
         JSONObject config = new JSONObject();
         try {
             config.put(BASE_URL_KEY, baseUrl);
         } catch (JSONException e) {
             Log.e(TAG, "서버 설정 JSON 생성 실패", e);
-            return;
+            return false;
         }
 
         try (OutputStream outputStream = context.openFileOutput(CONFIG_FILE_NAME, Context.MODE_PRIVATE)) {
             outputStream.write(config.toString().getBytes(StandardCharsets.UTF_8));
+            hasSavedBaseUrl = true;
+            return true;
         } catch (IOException e) {
             Log.e(TAG, "서버 설정 저장 실패", e);
+            return false;
         }
     }
 }
