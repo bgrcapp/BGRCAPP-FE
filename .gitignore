@@ -8,3 +8,5 @@
 .cxx
 local.properties
 .vscode
+*.idsig
+app/release/*.zip

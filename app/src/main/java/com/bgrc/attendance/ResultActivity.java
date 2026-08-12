@@ -39,8 +39,13 @@ public class ResultActivity extends AppCompatActivity {
             // 성공 화면
             if (tvResultTitle != null) tvResultTitle.setText("환영합니다!");
             if (tvUserName != null) tvUserName.setText(name + "님");
-            if (tvResultMessage != null) tvResultMessage.setText("입장이 확인되었습니다.\n맛있게 드세요!");
+            if (tvResultMessage != null) {
+                tvResultMessage.setText(message == null || message.trim().isEmpty()
+                        ? "입장이 확인되었습니다.\n맛있게 드세요!"
+                        : message);
+            }
             if (ivResultIcon != null) ivResultIcon.setImageResource(R.drawable.ic_check);
+            AppLogStore.append(this, "INFO", "QR 성공 결과 화면 표시: " + name, null);
         } else {
             // 실패 화면
             if (tvResultTitle != null) tvResultTitle.setText("오류");

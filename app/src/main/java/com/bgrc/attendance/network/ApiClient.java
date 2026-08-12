@@ -23,8 +23,10 @@ public class ApiClient {
     private static Retrofit retrofit;
     private static ApiService apiService;
     
-    // 타임아웃 설정 (5초)
-    private static final int TIMEOUT_SECONDS = 8;
+    // QR 출석은 Excel 파일을 안전하게 교체한 뒤 응답한다. 읽기 응답만 넉넉하게 허용한다.
+    private static final int CONNECT_TIMEOUT_SECONDS = 5;
+    private static final int READ_TIMEOUT_SECONDS = 30;
+    private static final int WRITE_TIMEOUT_SECONDS = 10;
 
     /**
      * 앱 시작 시 내부 JSON 설정을 읽어 현재 서버 주소를 초기화합니다.
@@ -101,9 +103,9 @@ public class ApiClient {
         
         OkHttpClient client = new OkHttpClient.Builder()
                 .addInterceptor(logging)
-                .connectTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS) // 연결 타임아웃 5초
-                .readTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)    // 읽기 타임아웃 5초
-                .writeTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)   // 쓰기 타임아웃 5초
+                .connectTimeout(CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                .readTimeout(READ_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                .writeTimeout(WRITE_TIMEOUT_SECONDS, TimeUnit.SECONDS)
                 .build();
         
         return new Retrofit.Builder()

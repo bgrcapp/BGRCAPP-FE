@@ -248,8 +248,12 @@ public class MainActivity extends AppCompatActivity {
         if (response.getData() != null && response.getData().getUserInfo() != null) {
             String name = response.getData().getUserInfo().getName();
             String message = response.getData().getWelcomeMessage();
+            if (message == null || message.trim().isEmpty()) {
+                message = name + "님\n반갑습니다";
+            }
+            AppLogStore.append(this, "INFO", "QR 성공 응답 수신. 결과 화면으로 이동: " + name, null);
             hideStatus();
-            speakWelcome(name + "님 반갑습니다");
+            speakWelcome(message);
 
             Intent intent = new Intent(this, ResultActivity.class);
             intent.putExtra("success", true);
@@ -348,7 +352,7 @@ public class MainActivity extends AppCompatActivity {
 
     private String getNetworkErrorMessage(Throwable throwable) {
         if (throwable instanceof SocketTimeoutException) {
-            return "서버 응답 시간 초과 (5초)";
+            return "서버 응답 시간 초과 (30초)";
         }
         if (throwable instanceof UnknownHostException) {
             return "서버 주소를 찾을 수 없습니다";
